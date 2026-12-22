@@ -1,0 +1,10 @@
+# datos propios y grabaciones: nunca se suben
+empresa.json
+data*/
+*.db*
+*.log
+v1/
+prueba/
+PRUEBA.bat
+__pycache__/
+*.zip

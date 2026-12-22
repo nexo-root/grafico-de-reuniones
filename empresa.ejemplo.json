@@ -1,0 +1,38 @@
+{
+ "personas": {
+  "ana": "Ana",
+  "bruno": "Bruno",
+  "carla": "Carla",
+  "diego": "Diego"
+ },
+ "contexto": "un equipo de cuatro personas.",
+ "claves": {
+  "ventas": "venta|cliente|precio",
+  "plata": "plata|caja|deuda"
+ },
+ "notas_obsidian": "",
+ "carpeta_notas": "",
+ "vocabulario": "Reunión de trabajo. Se habla de ventas, clientes, precios, plazos y pagos.",
+ "temas": [
+  {
+   "id": "ventas",
+   "nombre": "Ventas",
+   "nota": [],
+   "datos": [
+    "Ejemplo: cargue acá precios y datos reales."
+   ]
+  },
+  {
+   "id": "plata",
+   "nombre": "Plata y recursos",
+   "nota": [],
+   "datos": []
+  },
+  {
+   "id": "otros",
+   "nombre": "Otros",
+   "nota": [],
+   "datos": []
+  }
+ ]
+}

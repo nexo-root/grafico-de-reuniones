@@ -1,0 +1,24 @@
+<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Gráfico de reuniones · Mas y Cía.</title><link rel="icon" href="s/favicon.svg"><link rel="stylesheet" href="s/comun.css"><link rel="stylesheet" href="s/mapa.css"></head><body>
+<canvas id="lienzo" aria-label="Gráfico de temas hablados"></canvas>
+<header>
+  <img src="s/logo.svg" alt="Mas y Cía.">
+  <div><div id="estado">Gráfico de reuniones</div><div class="gris"><span id="reloj"></span> · <span id="hoy"></span></div></div>
+  <div id="gente"></div>
+  <div class="der"><button class="bt v" id="pausa" hidden>Pausar</button><button class="bt n" id="accion" hidden></button><button class="bt" id="ver-qr">Sumar celulares</button></div>
+</header>
+<button class="bt" id="volver" hidden>Volver al gráfico</button>
+<div id="alertas" aria-live="polite"></div>
+<div id="ficha" hidden></div>
+<footer>
+  <div id="tiempo"><button id="play" aria-label="Ver cómo creció"><svg viewBox="0 0 20 20" width="18"><path id="play-i" d="M5 3l12 7-12 7z" fill="currentColor"/></svg></button><input type="range" id="rango" min="0" max="1000" value="1000" aria-label="Volver a un momento de la charla"><span id="momento"></span></div>
+  <div class="opc" id="alcance"><i></i><button data-a="hoy">Esta reunión</button><button data-a="todo">Todas</button></div>
+  <button class="chico" id="calma">Calmar movimiento</button><button class="chico" id="entera">Pantalla completa</button><span id="salud"></span>
+</footer>
+<aside>
+  <section id="general"><nav id="nav"><i></i><button data-t="charla" class="on">Charla</button><button data-t="tareas">Tareas</button><button data-t="resumen">Resumen</button><button data-t="buscar">Buscar</button><button data-t="fuera">Fuera</button></nav><div class="panel" id="panel"></div></section>
+  <section id="informe" hidden></section>
+</aside>
+<div id="qr" hidden><div><h2>Cada uno escanea con su celular</h2><img id="qr-img" alt="Código para entrar"><p id="qr-url"></p><p class="gris" id="qr-nota"></p><button class="bt" id="cerrar-qr">Cerrar</button></div></div>
+<audio id="audio"></audio>
+<script src="s/comun.js"></script><script src="s/liquido.js"></script><script src="s/mapa.js"></script></body></html>

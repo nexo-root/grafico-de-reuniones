@@ -1,0 +1,15 @@
+<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#f4eee3">
+<title>Reunión · Mas y Cía.</title><link rel="icon" href="s/favicon.svg"><link rel="stylesheet" href="s/comun.css"><link rel="stylesheet" href="s/cel.css"></head><body><main>
+<img class="logo" id="logo" src="s/logo.svg" alt="Mas y Cía.">
+<div id="elegir"><h2>¿Quién es usted?</h2><div class="quien" id="quienes"></div><p class="gris" style="margin-top:16px">Deje el celular sobre la mesa, enfrente suyo y enchufado si puede. Lo que se diga queda escrito con su hora.</p></div>
+<div id="mesa" hidden>
+  <p class="gris"><span id="yo"></span> · <span id="hoy"></span></p><div id="reloj"></div>
+  <button id="boton"><canvas id="gota"></canvas><span id="texto">Grabar</span></button><h2 id="cuenta"></h2><div class="puntos" id="puntos"></div>
+  <p id="nota" class="gris"></p><p id="error" role="alert"></p>
+  <p><button class="bt v" id="pausa" hidden>Pausar</button></p>
+  <section id="pend" hidden></section><section id="res" hidden></section>
+  <section id="conf" hidden><h3>¿Está bien anotado?</h3><textarea id="corr" rows="3" placeholder="Si algo está mal, escríbalo acá"></textarea><button class="bt n" id="ok">Confirmo</button></section>
+  <section id="charla"></section>
+  <p style="margin-top:30px"><button class="bt v" id="salir">Cambiar de persona</button></p>
+</div></main>
+<script src="s/nombres.js"></script><script src="s/comun.js"></script><script src="s/cel.js"></script></body></html>
