@@ -49,7 +49,7 @@ class Motor{
     for(const [id,g] of this.g)if(!vivas.has(id)){g.muere=true;g.radio=0}
     this.unidas=unidas;this.crecer();
     this.acomodar();
-    if(saltar)for(const g of this.g.values())if(!g.muere){const p=g.fija;g.x=g.tx||0;g.y=g.ty||0;g.r=g.radio}
+    if(saltar)for(const g of this.g.values())if(!g.muere){const p=g.fija;g.x=(g.tx||0)*(this.est||1);g.y=g.ty||0;g.r=g.radio}
   }
   pulso(a,b){if(this.pulsos.length<40)this.pulsos.push({a,b,t:0})}
   pantalla(g){return[(g.x-this.cam.x)*this.cam.k+this.cxn,(g.y-this.cam.y)*this.cam.k+this.cyn]}
@@ -76,8 +76,10 @@ class Motor{
       if(!entra())entero();
     }
     this.falta=Math.min(6000,700+l.length*20); // sigue juntando de a poquito, cuadro a cuadro
-    this.guardar(l,raiz);this.anchar(l);
+    this.guardar(l,raiz);this.estirar(l);this.anchar(l);
   }
+  estirar(l){let x0=0,x1=0,y0=0,y1=0;for(const g of l){x0=Math.min(x0,g.tx-g.radio);x1=Math.max(x1,g.tx+g.radio);y0=Math.min(y0,g.ty-g.radio);y1=Math.max(y1,g.ty+g.radio)}
+    const W=this.W-this.margen.i-this.margen.d,H=this.H-this.margen.a-this.margen.b;this.est=Math.min(1.45,Math.max(1,W/H/((x1-x0)/(y1-y0||1))||1))}
   guardar(l,raiz){this.memo[raiz.id]=new Map(l.map(g=>[g.id,[g.tx,g.ty]]));this.raiz_=raiz}
   repartir(l,raiz,giro){
     const hojas=g=>g.hojas=g.hj.length?g.hj.reduce((t,h)=>t+hojas(h),0)+.4:1;hojas(raiz);
@@ -133,6 +135,7 @@ class Motor{
   cruza(a,b){const L=(p,q,x,y)=>(q.tx-p.tx)*(y-p.ty)-(q.ty-p.ty)*(x-p.tx);return L(a.m,a,b.m.tx,b.m.ty)*L(a.m,a,b.tx,b.ty)<0&&L(b.m,b,a.m.tx,a.m.ty)*L(b.m,b,a.tx,a.ty)<0}
   /* cada unión engorda hasta donde la dejan las vecinas */
   anchar(l){
+    const e=this.est||1;for(const g of l)g.tx*=e; // se mide sobre la forma ya estirada
     for(const g of l){if(!g.m)continue;const m=g.m,a=Math.atan2(g.ty-m.ty,g.tx-m.tx);let ab=3.1416;
       for(const h of m.m?[m.m,...m.hj]:m.hj)if(h!==g)ab=Math.min(ab,Math.abs(((Math.atan2(h.ty-m.ty,h.tx-m.tx)-a+9.4248)%6.2832)-3.1416));
       let t=m.radio*.8*Math.sin(Math.min(1.5708,ab/2))*.86;
@@ -141,10 +144,11 @@ class Motor{
       const v=Math.atan2(m.ty-g.ty,m.tx-g.tx);let ac=3.1416;for(const h of g.hj)ac=Math.min(ac,Math.abs(((Math.atan2(h.ty-g.ty,h.tx-g.tx)-v+9.4248)%6.2832)-3.1416));
       t=Math.min(t,g.radio*.8*Math.sin(Math.min(1.5708,ac/2))*.78); // también en la otra punta
       g.tope=Math.max(2,t)}
+    for(const g of l)g.tx/=e;
   }
   /* choque en vivo: tampoco se atraviesan mientras se mueven o cuando se arrastra una */
   chocar(){
-    const l=[...this.g.values()].filter(g=>{if(g.muere)return false;const lejos=Math.hypot(g.x-g.tx,g.y-g.ty)>24;g.traba=lejos?g.traba||this.t:0;return this.t>(g.nace||0)+.7&&(!lejos||this.t-g.traba<1.2)}),mano=this.gesto?.movio?this.gesto.g:null;
+    const l=[...this.g.values()].filter(g=>{if(g.muere)return false;const lejos=Math.hypot(g.x-g.tx*(this.est||1),g.y-g.ty)>24;g.traba=lejos?g.traba||this.t:0;return this.t>(g.nace||0)+.7&&(!lejos||this.t-g.traba<1.2)}),mano=this.gesto?.movio?this.gesto.g:null;
     for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j];
       let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);const min=a.r+b.r+6;if(d>=min)continue;
       const qa=a===mano||a.k==='centro',qb=b===mano||b.k==='centro';if(qa&&qb)continue;
@@ -157,13 +161,14 @@ class Motor{
     for(const g of this.g.values()){
       if(g.muere){const m=this.g.get(g.padre);if(m){g.x+=(m.x-g.x)*s;g.y+=(m.y-g.y)*s}}
       else if(g!==this.gesto?.g||!this.gesto.movio){
-        const respira=this.calma||g.k==='centro'?0:1.6,tx=(g.tx||0)+Math.sin(this.t*.35+g.f)*respira,ty=(g.ty||0)+Math.cos(this.t*.3+g.f*1.7)*respira;
+        const respira=this.calma||g.k==='centro'?0:1.6,tx=(g.tx||0)*(this.est||1)+Math.sin(this.t*.35+g.f)*respira,ty=(g.ty||0)+Math.cos(this.t*.3+g.f*1.7)*respira;
         if(this.calma){g.x+=(tx-g.x)*s;g.y+=(ty-g.y)*s}
         else if(this.t>=(g.nace||0)){g.vx=(g.vx+(tx-g.x)*26*dt)*Math.exp(-dt*7.2);g.vy=(g.vy+(ty-g.y)*26*dt)*Math.exp(-dt*7.2);g.x+=g.vx*dt;g.y+=g.vy*dt}
         else{const m=this.g.get(g.padre);if(m){g.x=m.x;g.y=m.y}}}
       if(this.t>=(g.nace||0)||g.muere){g.vr=(g.vr+(g.radio*(g===this.sobre?1.06:1)-g.r)*(g.muere?90:60)*dt)*Math.exp(-dt*(g.muere?16:10));g.r=Math.max(0,g.r+g.vr*dt)}
     }
-    if(this.falta>0&&this.raiz_&&!this.gesto){const l=this.orden_;this.falta-=4;this.juntar(l,4,0);this.guardar(l,this.raiz_);this.anchar(l)}
+    if(this.falta>0&&this.raiz_&&!this.gesto){const l=this.orden_;this.falta-=4;this.juntar(l,4,0);this.guardar(l,this.raiz_);this.estirar(l);this.anchar(l)}
+    const enfoque=this.rama();for(const g of this.g.values())g.luz=(g.luz??1)+((!enfoque||enfoque.has(g)?1:.32)-(g.luz??1))*(1-Math.exp(-dt*9));
     this.chocar();
     for(const [id,g] of this.g)if(g.muere&&g.r<1.5)this.g.delete(id);
   }
@@ -199,14 +204,20 @@ class Motor{
     const X1=ax+ux*ar*.8,Y1=ay+uy*ar*.8,X2=bx-ux*br*.8,Y2=by-uy*br*.8,L=Math.hypot(X2-X1,Y2-Y1)*.34,A=X1+ux*L+nx*on,B=Y1+uy*L+ny*on,C=X2-ux*L+nx*on,D=Y2-uy*L+ny*on;
     const gr=x.createLinearGradient(X1,Y1,X2,Y2);gr.addColorStop(0,css(ac,op));gr.addColorStop(1,css(bc,op));x.fillStyle=gr;
     x.beginPath();x.moveTo(X1+nx*wa,Y1+ny*wa);x.bezierCurveTo(A+nx*m,B+ny*m,C+nx*m,D+ny*m,X2+nx*wb,Y2+ny*wb);x.lineTo(X2-nx*wb,Y2-ny*wb);x.bezierCurveTo(C-nx*m,D-ny*m,A-nx*m,B-ny*m,X1-nx*wa,Y1-ny*wa);x.closePath();x.fill()}
-  tono(g){let c=g.color;if(g.calor>.02)c=mezcla(c,NARANJA,Math.min(1,g.calor));return g.op<.99?mezcla(CREMA,c,g.op):c}
+  tono(g){let c=g.color;if(g.calor>.02)c=mezcla(c,NARANJA,Math.min(1,g.calor));const o=g.op*(g.luz??1);return o<.99?mezcla(CREMA,c,o):c}
+  rama(){ // la que está bajo el mouse, con su camino hasta el centro y todo lo que cuelga
+    const f=this.sobre;if(!f||f.k==='centro'||this.gesto?.movio)return null;const set=new Set();
+    for(let g=f;g&&!set.has(g);g=this.g.get(g.padre))set.add(g);const mias=new Set([f.id]);
+    for(let n=0;n!==mias.size;){n=mias.size;for(const g of this.g.values())if(mias.has(g.padre))mias.add(g.id)}
+    for(const id of mias){const g=this.g.get(id);if(g)set.add(g)}return set}
   ancho(t,px){const k=px+'|'+t;let w=this.anchos.get(k);if(w===undefined){this.x.font=`700 ${px}px A`;w=this.x.measureText(t).width;if(this.anchos.size>6000)this.anchos.clear();this.anchos.set(k,w)}return w}
-  partir(t,px,max){const o=[];let l='';for(const p of t.split(' ')){const q=l?l+' '+p:p;if(this.ancho(q,px)<=max||!l)l=q;else{o.push(l);l=p}}o.push(l);return o}
+  partir(t,px,max){const o=[];let l='';const pal=[];for(const p of t.split(' ')){const u=pal[pal.length-1];if(u&&(u.length<=2||p.length<2))pal[pal.length-1]=u+' '+p;else pal.push(p)}
+    for(const p of pal){const q=l?l+' '+p:p;if(this.ancho(q,px)<=max||!l)l=q;else{o.push(l);l=p}}o.push(l);return o}
   letra(g){ // se calcula en tamaño de mundo, una vez por radio
     const r=Math.round(g.radio),k=r+'|'+g.texto;if(g.lk===k)return g.lt;
     let px=Math.min(g.k==='nodo'?17:30,Math.max(13,r*.42)),ls;
-    for(;px>=10.5;px-=.5){ls=this.partir(g.texto,px,r*1.62);const alto=ls.length*px*1.13;if(alto<r*1.62&&ls.every((l,i)=>{const y=Math.abs((i+.5)*px*1.13-alto/2)+px*.45;return y<r&&this.ancho(l,px)/2<Math.sqrt(r*r-y*y)-3}))break}
-    const cabe=px>=10.5;g.debajo=!cabe;if(!cabe){px=g.k==='clave'?13:12.5;ls=this.partir(g.texto,px,130)}
+    for(;px>=12;px-=.5){ls=this.partir(g.texto,px,r*1.62);const alto=ls.length*px*1.13;if(alto<r*1.62&&ls.every((l,i)=>{const y=Math.abs((i+.5)*px*1.13-alto/2)+px*.45;return y<r&&this.ancho(l,px)/2<Math.sqrt(r*r-y*y)-3}))break}
+    const cabe=px>=12;g.debajo=!cabe;if(!cabe){px=g.k==='clave'?13:12.5;ls=this.partir(g.texto,px,130)}
     g.lk=k;return g.lt={px,ls,cabe}}
   dibujar(){
     const x=this.x,W=this.W,H=this.H,k=this.cam.k;x.setTransform(this.escala,0,0,this.escala,0,0);x.fillStyle=css(CREMA);x.fillRect(0,0,W,H);
@@ -230,7 +241,7 @@ class Motor{
       if(g.id===this.elegida){x.lineWidth=3;x.strokeStyle=css(NARANJA);this.contorno(g,g.px,g.py,g.pr+6);x.stroke()}
       if(g.k==='centro'){if(this.logo.complete&&this.logo.naturalWidth){const w=g.pr*1.5,h=w*this.logo.naturalHeight/this.logo.naturalWidth;x.globalAlpha=g.op;x.drawImage(this.logo,g.px-w/2,g.py-h/2,w,h)}x.globalAlpha=1;continue}
       const T=this.letra(g),vis=Math.min(1,g.r/(g.radio||1));if(g.muere||vis<.55){x.globalAlpha=1;continue}
-      x.globalAlpha=g.op*Math.min(1,(vis-.55)*3);x.textAlign='center';x.textBaseline='middle';
+      x.globalAlpha=g.op*(g.luz??1)*Math.min(1,(vis-.55)*3);x.textAlign='center';x.textBaseline='middle';
       const px=T.cabe?T.px*k*Math.min(1,g.r/g.radio):Math.max(11,T.px*k);x.font=`700 ${px}px A`;
       const q=g.calor>.02?mezcla(g.color,NARANJA,Math.min(1,g.calor)):g.color,claro=q[0]*.3+q[1]*.59+q[2]*.11>118;x.fillStyle=T.cabe?css(g.apagada&&g.calor<.25?[88,82,74]:claro?TINTA:CREMA):css(TINTA);
       const y0=T.cabe?g.py-(T.ls.length-1)*px*.565:g.py+g.pr+px*.85;
@@ -247,7 +258,7 @@ class Motor{
     c.addEventListener('pointermove',e=>{const [x,y]=p(e);R.vx+=(x-R.x)*14;R.vy+=(y-R.y)*14;const dx=x-R.x,dy=y-R.y;R.x=x;R.y=y;const q=this.gesto;
       if(!q)return;
       if(!q.movio&&Math.hypot(x-q.x0,y-q.y0)<6)return;q.movio=true;if(!q.g)this.libre=true;
-      if(q.g){const [mx,my]=this.mundo(x,y),ex=mx-(q.g.tx||0),ey=my-(q.g.ty||0),d=Math.hypot(ex,ey)||1,z=40*(1-Math.exp(-d/90))/d;q.g.x=(q.g.tx||0)+ex*z;q.g.y=(q.g.ty||0)+ey*z}else{this.cam.x-=dx/this.cam.k;this.cam.y-=dy/this.cam.k}});
+      if(q.g){const [mx,my]=this.mundo(x,y),bx=(q.g.tx||0)*(this.est||1),ex=mx-bx,ey=my-(q.g.ty||0),d=Math.hypot(ex,ey)||1,z=40*(1-Math.exp(-d/90))/d;q.g.x=bx+ex*z;q.g.y=(q.g.ty||0)+ey*z}else{this.cam.x-=dx/this.cam.k;this.cam.y-=dy/this.cam.k}});
     const fin=()=>{const q=this.gesto;this.gesto=null;if(!q)return;if(!q.movio)this.cb.toco(q.g)};
     c.addEventListener('pointerup',fin);c.addEventListener('pointercancel',()=>this.gesto=null);
     c.addEventListener('dblclick',()=>{this.libre=false});
