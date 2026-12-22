@@ -42,9 +42,9 @@ class Motor{
   medir(){this.escala=Math.min(this.escala===1&&this.W?1:2,devicePixelRatio||1);this.W=this.c.clientWidth;this.H=this.c.clientHeight;this.c.width=this.W*this.escala;this.c.height=this.H*this.escala;this.acomodar?.()}
   /* lista de gotas que tiene que haber: las nuevas brotan de su madre, las que sobran vuelven a ella */
   poner(lista,unidas,pos,saltar){
-    const vivas=new Set();
+    const vivas=new Set();let nuevas=0;
     for(const n of lista){vivas.add(n.id);let g=this.g.get(n.id);
-      if(!g){const m=this.g.get(n.padre),a=Math.random()*6.28;g={r:saltar?n.radio:.1,vr:0,x:(m?.x||0)+Math.cos(a)*(m?.r||10)*.6,y:(m?.y||0)+Math.sin(a)*(m?.r||10)*.6,vx:0,vy:0,f:Math.random()*99,op:1};this.g.set(n.id,g)}
+      if(!g){const m=this.g.get(n.padre),a=Math.random()*6.28;g={r:saltar?n.radio:.1,vr:0,x:(m?.x||0)+Math.cos(a)*(m?.r||10)*.6,y:(m?.y||0)+Math.sin(a)*(m?.r||10)*.6,vx:0,vy:0,f:Math.random()*99,op:1,nace:saltar?0:this.t+Math.min(.5,nuevas++*.045)};this.g.set(n.id,g)}
       Object.assign(g,{raiz:false,borde:null,fino:false,apagada:false,largo:0},n);g.muere=false;const p=pos[(this.clavePos?.(n.id))??n.id];g.fija=p||null;if(p&&saltar){g.x=p[0];g.y=p[1]}}
     for(const [id,g] of this.g)if(!vivas.has(id)){g.muere=true;g.radio=0}
     this.unidas=unidas;
@@ -95,13 +95,15 @@ class Motor{
       g.tx=Math.cos(base)*(A+fondo+g.radio+30);g.ty=Math.sin(base)*(B+fondo+g.radio+30);g.fino=true});
   }
   fisica(dt){
-    const s=1-Math.exp(-dt*4.5),sr=1-Math.exp(-dt*7);
+    const s=1-Math.exp(-dt*4.5);
     for(const g of this.g.values()){
       if(g.muere){const m=this.g.get(g.padre);if(m){g.x+=(m.x-g.x)*s;g.y+=(m.y-g.y)*s}}
       else if(g!==this.gesto?.g||!this.gesto.movio){
         const respira=this.calma||g.k==='centro'?0:1.6,tx=(g.fija?g.fija[0]:g.tx||0)+Math.sin(this.t*.35+g.f)*respira,ty=(g.fija?g.fija[1]:g.ty||0)+Math.cos(this.t*.3+g.f*1.7)*respira;
-        g.x+=(tx-g.x)*s;g.y+=(ty-g.y)*s}
-      g.r+=(g.radio*(g===this.sobre?1.05:1)-g.r)*sr;
+        if(this.calma){g.x+=(tx-g.x)*s;g.y+=(ty-g.y)*s}
+        else if(this.t>=(g.nace||0)){g.vx=(g.vx+(tx-g.x)*26*dt)*Math.exp(-dt*7.2);g.vy=(g.vy+(ty-g.y)*26*dt)*Math.exp(-dt*7.2);g.x+=g.vx*dt;g.y+=g.vy*dt}
+        else{const m=this.g.get(g.padre);if(m){g.x=m.x;g.y=m.y}}}
+      if(this.t>=(g.nace||0)||g.muere){g.vr=(g.vr+(g.radio*(g===this.sobre?1.06:1)-g.r)*(g.muere?90:60)*dt)*Math.exp(-dt*(g.muere?16:10));g.r=Math.max(0,g.r+g.vr*dt)}
     }
     for(const [id,g] of this.g)if(g.muere&&g.r<1.5)this.g.delete(id);
   }
@@ -133,7 +135,7 @@ class Motor{
     for(let i=0;i<n;i++){const j=(i+1)%n;x.quadraticCurveTo(P[2*i],P[2*i+1],(P[2*i]+P[2*j])/2,(P[2*i+1]+P[2*j+1])/2)}x.closePath()}
   cuello(ax,ay,ar,ac,bx,by,br,bc,min,op,f=0,fino=0){
     const x=this.x,dx=bx-ax,dy=by-ay,d=Math.hypot(dx,dy);if(d<1||ar<.5||br<.5)return;const ux=dx/d,uy=dy/d,nx=-uy,ny=ux,hueco=Math.max(0,d-ar-br);
-    const wa=fino||Math.min(ar*.55,34*this.cam.k+6),wb=fino||Math.min(br*.6,wa*1.1),m=fino?min:Math.max(min,Math.min(wa,wb)*Math.max(0,.95-hueco/(70*this.cam.k+30))),on=0;
+    const wa=fino||Math.min(ar*.55,34*this.cam.k+6),wb=fino||Math.min(br*.6,wa*1.1),m=fino?min:Math.max(min,Math.min(wa,wb)*Math.max(0,.95-hueco/(110*this.cam.k+30))),on=this.calma?0:Math.sin(this.t*.6+f)*Math.min(4,hueco*.03);
     const X1=ax+ux*ar*.8,Y1=ay+uy*ar*.8,X2=bx-ux*br*.8,Y2=by-uy*br*.8,L=Math.hypot(X2-X1,Y2-Y1)*.34,A=X1+ux*L+nx*on,B=Y1+uy*L+ny*on,C=X2-ux*L+nx*on,D=Y2-uy*L+ny*on;
     const gr=x.createLinearGradient(X1,Y1,X2,Y2);gr.addColorStop(0,css(ac,op));gr.addColorStop(1,css(bc,op));x.fillStyle=gr;
     x.beginPath();x.moveTo(X1+nx*wa,Y1+ny*wa);x.bezierCurveTo(A+nx*m,B+ny*m,C+nx*m,D+ny*m,X2+nx*wb,Y2+ny*wb);x.lineTo(X2-nx*wb,Y2-ny*wb);x.bezierCurveTo(C-nx*m,D-ny*m,A-nx*m,B-ny*m,X1-nx*wa,Y1-ny*wa);x.closePath();x.fill()}
@@ -152,11 +154,16 @@ class Motor{
     const orden={clave:0,nodo:1,vecino:1,rama:2,tema:3,area:3.5,centro:4},l=[...this.g.values()].sort((a,b)=>orden[a.k]-orden[b.k]);
     for(const g of l){[g.px,g.py]=this.pantalla(g);g.pr=g.r*k}
     for(const e of this.unidas){const a=this.g.get(e.a),b=this.g.get(e.b);const ver=v=>v&&(v===e.a||v===e.b);if(a&&b&&(ver(this.sobre?.id)||ver(this.elegida))){const o=mezcla(CREMA,NARANJA,Math.min(a.op,b.op));this.cuello(a.px,a.py,a.pr,o,b.px,b.py,b.pr,o,Math.max(1.3,(.7+Math.min(3,e.n||1)*.45)*k),1,a.f,Math.max(3,4.5*k))}}
-    for(const g of l){const m=this.g.get(g.padre);if(!m)continue;if(m.k==='centro'||g.fino||g.k==='vecino'){const c=mezcla(CREMA,this.tono(g),g.fino||g.apagada?.22:.34);this.cuello(m.px,m.py,m.pr,c,g.px,g.py,g.pr,c,(g.fino?1.2:2)*k,1,0,(g.fino?1.6:3.5)*k)}else this.cuello(m.px,m.py,m.pr,this.tono(m),g.px,g.py,g.pr,this.tono(g),Math.max(.8,2.2*k),1,g.f)}
+    for(const g of l){const m=this.g.get(g.padre);if(!m)continue;
+      const cm=this.tono(m),cg=this.tono(g),lejos=g.fino||g.k==='vecino';
+      this.cuello(m.px,m.py,m.pr,lejos?mezcla(CREMA,cm,.35):cm,g.px,g.py,g.pr,lejos?mezcla(CREMA,cg,.6):cg,Math.max(lejos?1.4:2.6,(lejos?2:g.apagada?3.2:5)*k),1,g.f);
+      if(!this.calma&&!lejos&&!g.muere&&g.pr>8){ // una gota que baja cada tanto por la unión
+        const q=(this.t*.17+g.f*.137)%1;if(q<.4){const u=q/.4,v=u*u*(3-2*u),dx=g.px-m.px,dy=g.py-m.py,d=Math.hypot(dx,dy)||1,ini=m.pr*.85,fin=d-g.pr*.85;
+          if(fin>ini){const t=ini+(fin-ini)*v,rr=Math.min(8*k+1,g.pr*.24)*Math.sin(Math.PI*u);x.fillStyle=css(mezcla(cm,cg,v));x.beginPath();x.ellipse(m.px+dx/d*t,m.py+dy/d*t,rr*1.35,rr,Math.atan2(dy,dx),0,7);x.fill()}}}}
     for(const p of this.pulsos){const a=this.g.get(p.a),b=this.g.get(p.b);if(!a||!b)continue;const t=p.t*p.t*(3-2*p.t);x.fillStyle=css(NARANJA);x.beginPath();x.arc(a.px+(b.px-a.px)*t,a.py+(b.py-a.py)*t,Math.max(4,11*k*Math.sin(Math.PI*Math.min(1,p.t+.15))),0,7);x.fill()}
     const R=this.raton;
     if(R.dentro&&!this.gesto?.movio){ // el cursor es una gota: se pega a lo que toca
-      }
+      const s=this.sobre;if(s&&!this.calma)this.cuello(s.px,s.py,s.pr,this.tono(s),R.x,R.y,6,NARANJA,2,1)}
     for(const g of l){if(g.pr<.6)continue;const c=this.tono(g);this.contorno(g,g.px,g.py,g.pr);x.fillStyle=css(c);x.fill();
       if(g.borde){x.lineWidth=Math.max(1.5,2.4*k);x.strokeStyle=css(mezcla(CREMA,g.borde,g.op));x.stroke()}
       if(g.id===this.elegida){x.lineWidth=3;x.strokeStyle=css(NARANJA);this.contorno(g,g.px,g.py,g.pr+6);x.stroke()}
