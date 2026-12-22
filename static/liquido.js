@@ -49,7 +49,7 @@ class Motor{
     for(const [id,g] of this.g)if(!vivas.has(id)){g.muere=true;g.radio=0}
     this.unidas=unidas;
     this.acomodar();
-    if(saltar)for(const g of this.g.values())if(!g.muere){const p=g.fija;g.x=p?p[0]:g.tx||0;g.y=p?p[1]:g.ty||0;g.r=g.radio}
+    if(saltar)for(const g of this.g.values())if(!g.muere){const p=g.fija;g.x=g.tx||0;g.y=g.ty||0;g.r=g.radio}
   }
   pulso(a,b){if(this.pulsos.length<40)this.pulsos.push({a,b,t:0})}
   pantalla(g){return[(g.x-this.cam.x)*this.cam.k+this.cxn,(g.y-this.cam.y)*this.cam.k+this.cyn]}
@@ -93,6 +93,30 @@ class Motor{
     const vec=l.filter(g=>g.k==='vecino');
     vec.forEach((g,i)=>{const m=this.g.get(g.padre),base=m&&m!==raiz&&m.tx!==undefined?Math.atan2(m.ty/B,m.tx/A):i/vec.length*6.2832;
       g.tx=Math.cos(base)*(A+fondo+g.radio+30);g.ty=Math.sin(base)*(B+fondo+g.radio+30);g.fino=true});
+    this.separar(l,raiz);
+  }
+  /* cada gota ocupa su lugar: se corren entre sí hasta que ninguna pisa a otra */
+  separar(l,raiz){
+    for(const g of l)if(g.fija){g.tx=g.fija[0];g.ty=g.fija[1]}
+    const quieta=g=>g===raiz||!!g.fija;
+    for(let v=0;v<400;v++){let toco=false;
+      for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j];
+        let dx=b.tx-a.tx,dy=b.ty-a.ty,d=Math.hypot(dx,dy);const min=a.radio+b.radio+16+(a.debajo?14:0)+(b.debajo?14:0);
+        if(d>=min)continue;const qa=quieta(a),qb=quieta(b);if(qa&&qb)continue;toco=true;
+        if(!d){dx=Math.cos(i+j);dy=Math.sin(i+j);d=1}
+        const e=(min-d)/d*.55,pa=qa?0:qb?1:b.radio/(a.radio+b.radio);
+        a.tx-=dx*e*pa;a.ty-=dy*e*pa;b.tx+=dx*e*(1-pa);b.ty+=dy*e*(1-pa)}
+      if(!toco)break}
+  }
+  /* choque en vivo: tampoco se atraviesan mientras se mueven o cuando se arrastra una */
+  chocar(){
+    const l=[...this.g.values()].filter(g=>!g.muere&&this.t>(g.nace||0)+.7),mano=this.gesto?.movio?this.gesto.g:null;
+    for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j];
+      let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);const min=a.r+b.r+6;if(d>=min)continue;
+      const qa=a===mano||a.k==='centro',qb=b===mano||b.k==='centro';if(qa&&qb)continue;
+      if(!d){dx=1;d=1}
+      const e=(min-d)/d*.6,pa=qa?0:qb?1:b.r/(a.r+b.r||1);
+      a.x-=dx*e*pa;a.y-=dy*e*pa;b.x+=dx*e*(1-pa);b.y+=dy*e*(1-pa)}
   }
   fisica(dt){
     const s=1-Math.exp(-dt*4.5);
@@ -105,6 +129,7 @@ class Motor{
         else{const m=this.g.get(g.padre);if(m){g.x=m.x;g.y=m.y}}}
       if(this.t>=(g.nace||0)||g.muere){g.vr=(g.vr+(g.radio*(g===this.sobre?1.06:1)-g.r)*(g.muere?90:60)*dt)*Math.exp(-dt*(g.muere?16:10));g.r=Math.max(0,g.r+g.vr*dt)}
     }
+    this.chocar();
     for(const [id,g] of this.g)if(g.muere&&g.r<1.5)this.g.delete(id);
   }
   mover(dt){
@@ -123,7 +148,7 @@ class Motor{
     if(!this.libre){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const g of this.g.values()){if(g.muere)continue;const q=g.r+(g.debajo?22:8);x0=Math.min(x0,g.x-q);x1=Math.max(x1,g.x+q);y0=Math.min(y0,g.y-q);y1=Math.max(y1,g.y+q)}
       if(x1>x0){const k=Math.min(1.45,(this.W-this.margen.i-this.margen.d)/(x1-x0),(this.H-this.margen.a-this.margen.b)/(y1-y0)),f=1-Math.exp(-dt*2.4);
         this.cam.k+=(k-this.cam.k)*f;this.cam.x+=((x0+x1)/2-this.cam.x)*f;this.cam.y+=((y0+y1)/2-this.cam.y)*f}}
-    const v=this.sobre;for(const g of this.g.values()){const cerca=!v||g===v||g.padre===v.id||v.padre===g.id||this.unidas.some(e=>(e.a===g.id&&e.b===v.id)||(e.b===g.id&&e.a===v.id));g.op+=((cerca?1:.68)-g.op)*Math.min(1,dt*7)}
+    const v=this.sobre;for(const g of this.g.values()){const cerca=!v||g===v||g.padre===v.id||v.padre===g.id||this.unidas.some(e=>(e.a===g.id&&e.b===v.id)||(e.b===g.id&&e.a===v.id));g.op+=((cerca?1:.82)-g.op)*Math.min(1,dt*7)}
   }
   contorno(g,cx,cy,r){
     const x=this.x,n=r<16?12:26,am=this.calma?0:.008+(g.k==='centro'||g.raiz?this.voz*.05:0),sp=0,an=0,R=this.raton;
@@ -144,7 +169,7 @@ class Motor{
   partir(t,px,max){const o=[];let l='';for(const p of t.split(' ')){const q=l?l+' '+p:p;if(this.ancho(q,px)<=max||!l)l=q;else{o.push(l);l=p}}o.push(l);return o}
   letra(g){ // se calcula en tamaño de mundo, una vez por radio
     const r=Math.round(g.radio),k=r+'|'+g.texto;if(g.lk===k)return g.lt;
-    let px=Math.min(g.k==='nodo'?17:30,Math.max(11,r*.36)),ls;
+    let px=Math.min(g.k==='nodo'?17:30,Math.max(13,r*.42)),ls;
     for(;px>=10.5;px-=.5){ls=this.partir(g.texto,px,r*1.62);const alto=ls.length*px*1.13;if(alto<r*1.62&&ls.every((l,i)=>{const y=Math.abs((i+.5)*px*1.13-alto/2)+px*.45;return y<r&&this.ancho(l,px)/2<Math.sqrt(r*r-y*y)-3}))break}
     const cabe=px>=10.5;g.debajo=!cabe;if(!cabe){px=g.k==='clave'?13:12.5;ls=this.partir(g.texto,px,130)}
     g.lk=k;return g.lt={px,ls,cabe}}

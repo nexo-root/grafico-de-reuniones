@@ -5,8 +5,8 @@ const ahora=()=>Date.now()/1000+desfase,TIPOS={idea:'Idea',propuesta:'Propuesta'
 const GRUPOS=[['decision','Decisiones'],['tarea','Tareas'],['propuesta','Propuestas'],['desacuerdo','Desacuerdos'],['duda','Dudas'],['idea','Ideas']];
 const mandar=x=>ws?.readyState===1&&ws.send(JSON.stringify(x)),T=id=>mapa.temas.find(t=>t.id===id),N=id=>mapa.nodos.find(n=>n.id===id),grabando=()=>est.estado==='grabando'||est.estado==='pausa';
 const motor=new Motor($('#lienzo'),{
-  toco(g){if(!g){if(sel||clave||area){const a=area;sel=clave=uniendo=area=null;ficha();if(a)armar()}return}
-    if(g.k==='area'){const a=g.id.slice(2);area=area===a?null:a;sel=clave=null;motor.libre=false;armar();ficha();return}
+  toco(g){if(!g){if(sel||clave){sel=clave=uniendo=null;ficha()}return}
+    if(g.k==='area')return;
     if(g.k==='tema'||g.k==='vecino'){if(!g.raiz)entrar(g.id.slice(2))}
     else if(g.k==='rama'){const [,t,r]=g.id.split('¦');if(tema!==t)entrar(t);else{sel=clave=null;verRama(r)}}
     else if(g.k==='clave'){sel=null;clave=g.texto;ficha()}
@@ -54,7 +54,7 @@ function armar(saltar){
     l.push({...base,id:'centro',k:'centro',radio:76,color:NARANJA,texto:'Mas y Cía.'});
     // los grandes rubros están siempre; cada proyecto aparece recién cuando se lo nombra
     const de=t=>(mapa.areas||[]).some(a=>a.id===t.area)?t.area:'otros',eA=30/Math.sqrt(Math.max(1,...(mapa.areas||[]).map(a=>mapa.temas.reduce((s,t)=>s+(de(t)===a.id&&C[t.id]?.peso||0),0))));
-    for(const a of mapa.areas||[]){const abierta=area===a.id,ts=mapa.temas.filter(t=>de(t)===a.id&&(C[t.id]||abierta)),peso=ts.reduce((s,t)=>s+(C[t.id]?.peso||0),0);
+    for(const a of mapa.areas||[]){const ts=mapa.temas.filter(t=>de(t)===a.id),peso=ts.reduce((s,t)=>s+(C[t.id]?.peso||0),0);
       if(a.id==='otros'&&!ts.some(t=>C[t.id]))continue;
       l.push({...base,id:'a:'+a.id,k:'area',texto:a.nombre,padre:'centro',radio:peso?62+eA*Math.sqrt(peso):60,color:peso?TINTA:[227,216,195],apagada:!peso,ult:Math.max(0,...ts.map(t=>C[t.id]?.ult||0))});
       for(const t of ts){const c=C[t.id];
