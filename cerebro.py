@@ -15,13 +15,16 @@ BASE = ("Sos el secretario de las reuniones de " + EMPRESA["contexto"] + " "
 
 VIVO = """
 Devolvé:
-{"temas_nuevos":[{"ref":"@0","nombre":"máx 3 palabras","area":"id de ÁREAS"}],
+{"areas_nuevas":[{"ref":"#a0","nombre":"máx 3 palabras"}],
+ "ordenar":[{"tema":"id","area":"id o #a0","unir_con":null,"nombre":null}],
+ "temas_nuevos":[{"ref":"@0","nombre":"máx 3 palabras","area":"id de ÁREAS"}],
  "lineas":[{"id":1,"tema":"id-del-tema","rama":"Precio","relevante":true,"importancia":2,"claves":["precio","contado"],"responde_a":null}],
  "nodos":[{"id":"","tema":"id-del-tema","rama":"Precio","tipo":"idea|propuesta|decision|tarea|duda|desacuerdo","titulo":"máx 9 palabras","detalle":"una o dos frases con las cifras dichas","importancia":2,"dueno":null,"fecha":null,"lineas":[1]}],
  "enlaces":[{"de":"id o #0","a":"id","motivo":"corto"}],
  "alertas":[{"texto":""}]}
 Reglas:
 - "lineas": una entrada por cada línea NUEVA. relevante=false si no tiene que ver con la empresa (deportes, comida, charla personal). responde_a = id de la línea a la que contesta.
+- Vos organizás el gráfico. "areas_nuevas": un rubro grande nuevo SOLO si aparece un frente entero que no entra en ninguno de ÁREAS (casi nunca). "ordenar": si ves un proyecto en el rubro equivocado, mandá su "area"; si un tema creado en la charla repite otro, "unir_con" con el id que queda; si quedó mal nombrado, "nombre". Si está todo bien, "ordenar" va vacío.
 - tema: un id de TEMAS. Si lo que se habla es un negocio, proyecto o asunto de la empresa que no entra en ninguno, creá uno en temas_nuevos y usá su ref ("@0"). No crees un tema para algo que es parte de otro: eso es una rama.
 - rama: el subtema adentro del tema, 1 a 3 palabras (Precio, Plazos, Vendedores). Reusá las RAMAS que ya existen, escritas igual.
 - claves: hasta 3 palabras o nombres concretos de la línea, en minúscula y singular. Reusá las CLAVES existentes. Nada genérico (cosa, tema, hacer).
@@ -138,7 +141,7 @@ async def vivo(base, nuevas, dichas, para):
             ramas[l["tema"]].add(l["rama"])
         if l["tema"] in activos:
             claves[l["tema"]].update(l["claves"])
-    return await pedir(contexto(temas, activos) + f"ÁREAS: {J(EMPRESA.get('areas') or [])}\n" + f"RAMAS: {J({k: sorted(v)[:14] for k, v in ramas.items()})}\n"
+    return await pedir(contexto(temas, activos) + f"ÁREAS: {J([next((x for x in EMPRESA.get('areas') or [] if x['id'] == a['id']), a) for a in base.areas()])}\n" + f"RUBRO DE CADA TEMA: {J({t['id']: t['area'] for t in temas})}\n" + f"RAMAS: {J({k: sorted(v)[:14] for k, v in ramas.items()})}\n"
                        f"CLAVES: {J({k: [c for c, _ in v.most_common(25)] for k, v in claves.items()})}\n"
                        f"MAPA ACTUAL: {J([corto(n) for n in mapa])}\nLÍNEAS ANTERIORES: {J(para(previas))}\n"
                        f"LÍNEAS NUEVAS: {J(para(nuevas))}\n" + VIVO.replace("HOY", hoy()), "low")

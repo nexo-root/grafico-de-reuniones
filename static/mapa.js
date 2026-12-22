@@ -1,4 +1,4 @@
-let AREAS=[],area=null,NOM={},mapa={temas:[],nodos:[],enlaces:[],pos:{}},est={estado:'espera',conectados:[],listos:[],fin:[],presentes:[],pendientes:[],alertas:[],salud:{sin_senal:[]}},reus=[];
+let area=null,NOM={},mapa={temas:[],nodos:[],enlaces:[],pos:{}},est={estado:'espera',conectados:[],listos:[],fin:[],presentes:[],pendientes:[],alertas:[],salud:{sin_senal:[]}},reus=[];
 const L=new Map();let orden=[];            // todas las frases, en orden
 let tema=null,sel=null,clave=null,uniendo=null,pestana='charla',alcance='todo',corte=null,jugando=null,desfase=0,ws,niveles={},toques={},informes={},primera=true,resp=null;
 const ahora=()=>Date.now()/1000+desfase,TIPOS={idea:'Idea',propuesta:'Propuesta',decision:'Decisión',tarea:'Tarea',duda:'Duda',desacuerdo:'Desacuerdo'};
@@ -18,7 +18,7 @@ motor.clavePos=id=>(tema?'v:'+tema+'¦':'')+id;
 function conectar(){
   ws=new WebSocket(`ws://${location.host}/pc`);
   ws.onmessage=e=>{const d=JSON.parse(e.data);
-    if(d.tipo==='inicio'){NOM=d.nombres;AREAS=d.areas;mapa=d.mapa;est=d.estado;reus=d.reuniones;desfase=est.ahora-Date.now()/1000;L.clear();d.lineas.forEach(l=>L.set(l.id,l));ordenar();if(primera&&grabando())alcance='hoy';pintar();armar(primera);primera=false;panel();opciones()}
+    if(d.tipo==='inicio'){NOM=d.nombres;mapa=d.mapa;est=d.estado;reus=d.reuniones;desfase=est.ahora-Date.now()/1000;L.clear();d.lineas.forEach(l=>L.set(l.id,l));ordenar();if(primera&&grabando())alcance='hoy';pintar();armar(primera);primera=false;panel();opciones()}
     else if(d.tipo==='mapa'){mapa=d.mapa;if(tema&&!T(tema))salir();armar();if(pestana==='tareas')panel();if(tema)informe();if(sel)ficha()}
     else if(d.tipo==='estado'){const a=est;est=d;desfase=d.ahora-Date.now()/1000;pintar();if(a.estado!==d.estado||a.id!==d.id||JSON.stringify(a.confirmas)!==JSON.stringify(d.confirmas)||!!a.resumen!==!!d.resumen){armar();if(pestana==='resumen')panel();if(d.estado==='revision'&&a.estado==='cerrando'){salir();ir('resumen')}}}
     else if(d.tipo==='empieza'){alcance='hoy';corte=null;reus.unshift({id:d.id,inicio:ahora(),titulo:null});salir();ir('charla');opciones();armar()}
@@ -53,8 +53,8 @@ function armar(saltar){
   if(!tema){
     l.push({...base,id:'centro',k:'centro',radio:76,color:NARANJA,texto:'Mas y Cía.'});
     // los grandes rubros están siempre; cada proyecto aparece recién cuando se lo nombra
-    const de=t=>AREAS.some(a=>a.id===t.area)?t.area:'otros',eA=30/Math.sqrt(Math.max(1,...AREAS.map(a=>mapa.temas.reduce((s,t)=>s+(de(t)===a.id&&C[t.id]?.peso||0),0))));
-    for(const a of AREAS){const ts=mapa.temas.filter(t=>de(t)===a.id&&C[t.id]),peso=ts.reduce((s,t)=>s+C[t.id].peso,0);
+    const de=t=>(mapa.areas||[]).some(a=>a.id===t.area)?t.area:'otros',eA=30/Math.sqrt(Math.max(1,...(mapa.areas||[]).map(a=>mapa.temas.reduce((s,t)=>s+(de(t)===a.id&&C[t.id]?.peso||0),0))));
+    for(const a of mapa.areas||[]){const ts=mapa.temas.filter(t=>de(t)===a.id&&C[t.id]),peso=ts.reduce((s,t)=>s+C[t.id].peso,0);
       if(a.id==='otros'&&!ts.length)continue;
       l.push({...base,id:'a:'+a.id,k:'area',texto:a.nombre,padre:'centro',radio:peso?62+eA*Math.sqrt(peso):60,color:peso?TINTA:[227,216,195],apagada:!peso,ult:Math.max(0,...ts.map(t=>C[t.id].ult))});
       for(const t of ts){const c=C[t.id];
@@ -160,7 +160,7 @@ function ficha(){
     h=`<p class="gris">${TIPOS[n.tipo]}${n.dueno?' de '+esc(n.dueno):''}${n.fecha?', para el '+esc(n.fecha):''}</p><h2>${esc(n.titulo)}</h2><p style="margin-top:6px">${esc(n.detalle)}</p>${ls.map(l=>frase(l,{dia:true,sinTema:true})).join('')}
     ${listaHTML('Unida con',un.map(([o,m])=>`<button class="enl" data-n="${o.id}">${esc(o.titulo)}</button>${m?' <span class="gris">'+esc(m)+'</span>':''} <button class="enl gris" data-d="${o.id}">separar</button>`))}
     <div class="fila"><button class="bt v" data-h="unir">${uniendo===n.id?'Toque la otra idea':'Unir con otra'}</button>${n.tipo==='tarea'?`<button class="bt v" data-h="hecha">${n.hecha?'Reabrir':'Marcar hecha'}</button>`:''}<button class="bt v" data-h="borrar">Borrar</button></div>`}
-  else if(area){const a=AREAS.find(x=>x.id===area),ts=mapa.temas.filter(t=>(t.area||'otros')===area);
+  else if(area){const a=(mapa.areas||[]).find(x=>x.id===area),ts=mapa.temas.filter(t=>(t.area||'otros')===area);
     h=`<h2>${esc(a?.nombre)}</h2><p class="gris">Toque uno para ver lo que se habló.</p><div class="fila">${ts.map(t=>`<button class="bt v" data-e="${esc(t.id)}">${esc(t.nombre)}</button>`).join('')}</div>`}
   else if(clave){const ls=orden.filter(l=>visible(l)&&l.claves.includes(clave)),ot=[...new Set(ls.map(l=>l.tema))].filter(t=>t!==tema&&T(t));
     h=`<p class="gris">Palabra clave, ${ls.length===1?'dicha una vez':'dicha '+ls.length+' veces'}</p><h2>${esc(clave)}</h2>${ot.length?`<p style="margin-top:6px">También aparece en ${ot.map(t=>`<button class="enl" data-e="${esc(t)}">${esc(T(t).nombre)}</button>`).join(', ')}</p>`:''}${ls.filter(l=>!tema||l.tema===tema).slice(-30).reverse().map(l=>frase(l,{dia:true,sinTema:true})).join('')}`}

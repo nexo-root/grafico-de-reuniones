@@ -14,6 +14,8 @@ create table if not exists citas(nodo int, linea int, primary key(nodo, linea));
 create table if not exists enlaces(a int, b int, motivo text, primary key(a, b));
 create table if not exists alertas(id integer primary key autoincrement, reunion text, t real, texto text);
 create table if not exists pos(id text primary key, x real, y real);
+create table if not exists areas(id text primary key, nombre text);
+create table if not exists movidos(tema text primary key, area text);   -- donde Claude acomodó algo: manda sobre empresa.json
 create table if not exists informes(tema text primary key, hasta int, t real, texto text);
 """
 
@@ -41,9 +43,26 @@ class Base:
                    t["id"], t["nombre"], json.dumps(t["datos"], ensure_ascii=False), json.dumps(t["nota"], ensure_ascii=False), t.get("area") or "otros")
 
     # ---- lecturas ----
+    fijas = []                                    # los rubros de empresa.json
+
+    def areas(self):
+        return self.fijas + self.q("select id,nombre from areas order by rowid")
+
+    def pasar(self, a, b):
+        """Junta un tema repetido (creado en la charla) con otro."""
+        if a == b or not self.q("select 1 from temas where id=? and origen='charla'", a) or not self.q("select 1 from temas where id=?", b):
+            return False
+        for tabla in ("lineas", "nodos"):
+            self.x(f"update {tabla} set tema=? where tema=?", b, a)
+        self.x("delete from temas where id=? and origen='charla'", a)
+        self.x("delete from informes where tema in (?,?)", a, b)
+        return True
+
     def temas(self):
         ts = self.q("select id,nombre,datos,notas,origen,creado,area from temas order by creado, rowid")
+        movidos = {r["tema"]: r["area"] for r in self.q("select * from movidos")}
         for t in ts:
+            t["area"] = movidos.get(t["id"], t["area"])
             t["datos"], t["notas"] = json.loads(t["datos"]), json.loads(t["notas"])
         return ts
 
@@ -63,7 +82,7 @@ class Base:
         return ns
 
     def mapa(self):
-        return {"temas": self.temas(), "nodos": self.nodos(), "enlaces": self.q("select a,b,motivo from enlaces"),
+        return {"areas": self.areas(), "temas": self.temas(), "nodos": self.nodos(), "enlaces": self.q("select a,b,motivo from enlaces"),
                 "pos": {p["id"]: [p["x"], p["y"]] for p in self.q("select * from pos")}}
 
     def reunion(self, donde, *a):
@@ -95,6 +114,24 @@ class Base:
         ref, ahora = {}, time.time()
         self.c.execute("begin")
         try:
+            rubros = {a["id"] for a in self.areas()}
+            por_nombre = {a["nombre"].lower(): a["id"] for a in self.areas()}
+            refa = {}
+            for i, a in enumerate(d.get("areas_nuevas") or []):
+                nombre = str(a.get("nombre") or "").strip()[:26]
+                if not nombre:
+                    continue
+                ident = por_nombre.get(nombre.lower())
+                if not ident and len(rubros) < 9:          # más de nueve rubros ya no se lee
+                    ident = f"r{int(ahora * 1000)}{i}"
+                    self.x("insert into areas values(?,?)", ident, nombre)
+                    rubros.add(ident)
+                if ident:
+                    refa[str(a.get("ref") or f"#a{i}")] = ident
+
+            def rubro(v):
+                v = refa.get(str(v), str(v))
+                return v if v in rubros else "otros"
             for i, t in enumerate(d.get("temas_nuevos") or []):
                 nombre = str(t.get("nombre") or "").strip()[:32]
                 if not nombre:
@@ -102,7 +139,7 @@ class Base:
                 ident = nombres.get(nombre.lower())
                 if not ident:
                     ident = f"x{int(ahora * 1000)}{i}"
-                    self.x("insert into temas(id,nombre,origen,creado,area) values(?,?,'charla',?,?)", ident, nombre, ahora, str(t.get("area") or "otros")[:20])
+                    self.x("insert into temas(id,nombre,origen,creado,area) values(?,?,'charla',?,?)", ident, nombre, ahora, rubro(t.get("area")))
                     temas.add(ident)
                 ref[str(t.get("ref") or f"@{i}")] = ident
 
@@ -143,6 +180,17 @@ class Base:
                     if i in validas:
                         self.x("insert or ignore into citas values(?,?)", ident, i)
             existentes |= set(nuevos)
+            for o in d.get("ordenar") or []:
+                ident = ref.get(str(o.get("tema")), str(o.get("tema")))
+                if ident not in temas:
+                    continue
+                if o.get("unir_con") and self.pasar(ident, ref.get(str(o["unir_con"]), str(o["unir_con"]))):
+                    temas.discard(ident)
+                    continue
+                if o.get("area") and rubro(o["area"]) != "otros":
+                    self.x("insert or replace into movidos values(?,?)", ident, rubro(o["area"]))
+                if o.get("nombre"):
+                    self.x("update temas set nombre=? where id=? and origen='charla'", str(o["nombre"]).strip()[:32], ident)
             for e in d.get("enlaces") or []:
                 par = []
                 for k in (e.get("de"), e.get("a")):
