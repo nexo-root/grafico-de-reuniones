@@ -432,7 +432,7 @@ async def ws_pc(req):
     m: Mesa = req.app["mesa"]
     ws = web.WebSocketResponse(heartbeat=20, max_msg_size=2**16)
     await ws.prepare(req)
-    await m.mandar(ws, {"tipo": "inicio", "nombres": NOMBRES, "mapa": m.b.mapa(), "lineas": m.b.lineas(), **{"estado": m.vista()},
+    await m.mandar(ws, {"tipo": "inicio", "nombres": NOMBRES, "areas": cerebro.EMPRESA.get("areas") or [], "mapa": m.b.mapa(), "lineas": m.b.lineas(), **{"estado": m.vista()},
                         "reuniones": m.b.q("select id,inicio,fin,json_extract(resumen,'$.titulo') titulo from reuniones order by inicio desc")})
     m.pcs.add(ws)
     try:

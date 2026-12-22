@@ -60,11 +60,13 @@ class Motor{
     const asp=Math.max(1,Math.min(2,(this.W-this.margen.i-this.margen.d)/(this.H-this.margen.a-this.margen.b)||1.5));
     const uno=l.filter(g=>g!==raiz&&g.k!=='vecino'&&g.padre===raiz.id),hijas=p=>l.filter(g=>g.padre===p.id&&g!==raiz&&g.k!=='vecino');
     const pie=g=>g.k==='clave'?18:6,ancho=g=>2*g.radio+pie(g);
-    for(const p of uno){p.hj=hijas(p).sort((a,b)=>b.radio-a.radio);
-      const suma=p.hj.reduce((t,h)=>t+ancho(h),0),filas=Math.max(1,Math.ceil(p.hj.length/3));
-      p.pide=Math.max(ancho(p)+22,Math.min(suma/filas+20,330))}
+    const medir=p=>{p.hj=hijas(p);p.hj.forEach(medir);
+      if(p.hj.some(h=>h.hj.length)){p.pide=Math.max(ancho(p)+22,p.hj.reduce((t,h)=>t+h.pide,0));return}
+      p.hj.sort((a,b)=>b.radio-a.radio);const suma=p.hj.reduce((t,h)=>t+ancho(h),0),filas=Math.max(1,Math.ceil(p.hj.length/3));
+      p.pide=Math.max(ancho(p)+22,Math.min(suma/filas+20,330))};
+    uno.forEach(medir);
     const total=uno.reduce((t,p)=>t+p.pide,0)||1,grande=Math.max(0,...uno.map(p=>p.radio));
-    const q=Math.sqrt(asp),r=Math.max(total/6.2832*1.02,(raiz.radio+grande+34)*q);
+    const q=Math.sqrt(asp),hondo=uno.some(p=>p.hj.some(h=>h.hj.length)),r=Math.max(total/6.2832*1.02-(hondo?150:0),uno.reduce((t,p)=>t+ancho(p)+30,0)/6.2832,(raiz.radio+grande+34)*q);
     const A=r*q,B=Math.max(r/q,raiz.radio+grande+34),N=720,largo=[0];
     for(let i=1;i<=N;i++){const t=(i-.5)/N*6.2832;largo[i]=largo[i-1]+Math.hypot(A*Math.sin(t),B*Math.cos(t))*6.2832/N}
     const P=largo[N],angulo=f=>{const s=(((f%1)+1)%1)*P;let i=1;while(i<N&&largo[i]<s)i++;return (i-1+(s-largo[i-1])/(largo[i]-largo[i-1]||1))/N*6.2832};
@@ -74,14 +76,20 @@ class Motor{
     for(let i=0;i<=N;i++)largo[i]=L2[i];
     raiz.tx=0;raiz.ty=0;raiz.fino=false;
     let acum=0,fondo=0;
-    for(const p of uno){const tramo=p.pide/total,medio=(acum+p.pide/2)/total;acum+=p.pide;pon(p,medio,0);p.fino=false;
-      const arco=tramo*P;let i=0,d=p.radio,fila=0;
+    const colgar=(p,desde,tramo,base)=>{
+      const medio=desde+tramo/2;pon(p,medio,base);p.fino=false;fondo=Math.max(fondo,base+p.radio);
+      if(p.hj.some(h=>h.hj.length)){
+        const d=base+p.radio+Math.max(...p.hj.map(h=>h.radio))+34,suma=p.hj.reduce((t,h)=>t+h.pide,0);let f=desde;
+        for(const h of p.hj){const parte=tramo*h.pide/suma;colgar(h,f,parte,d);f+=parte}
+        return}
+      const arco=tramo*P;let i=0,d=base+p.radio,fila=0;
       while(i<p.hj.length){const h=p.hj[i],w=ancho(h),cabe=Math.max(1,Math.floor(arco*(1+d/r)/w)),n=Math.min(cabe,p.hj.length-i),r2=Math.max(...p.hj.slice(i,i+n).map(x=>x.radio));
-        d+=r2+(fila?pie(h)+8:30);
+        d+=r2+(fila?pie(h)+8:28);
         for(let j=0;j<n;j++){const g=p.hj[i+j];pon(g,medio+(j-(n-1)/2)*w/(P*(1+d/r)),d);g.fino=fila>0}
         d+=r2;i+=n;fila++}
-      fondo=Math.max(fondo,d)}
-    for(const p of uno)if(p.fija)for(const h of p.hj){h.tx+=p.fija[0]-p.tx;h.ty+=p.fija[1]-p.ty}   // si arrastrás un tema, sus ramas lo siguen
+      fondo=Math.max(fondo,d)};
+    for(const p of uno){colgar(p,acum/total,p.pide/total,0);acum+=p.pide}
+    for(const p of uno)if(p.fija){const dx=p.fija[0]-p.tx,dy=p.fija[1]-p.ty,mover=x=>x.hj?.forEach(h=>{h.tx+=dx;h.ty+=dy;mover(h)});mover(p)}   // si arrastrás un tema, sus ramas lo siguen
     const vec=l.filter(g=>g.k==='vecino');
     vec.forEach((g,i)=>{const m=this.g.get(g.padre),base=m&&m!==raiz&&m.tx!==undefined?Math.atan2(m.ty/B,m.tx/A):i/vec.length*6.2832;
       g.tx=Math.cos(base)*(A+fondo+g.radio+30);g.ty=Math.sin(base)*(B+fondo+g.radio+30);g.fino=true});
@@ -141,7 +149,7 @@ class Motor{
   dibujar(){
     const x=this.x,W=this.W,H=this.H,k=this.cam.k;x.setTransform(this.escala,0,0,this.escala,0,0);x.fillStyle=css(CREMA);x.fillRect(0,0,W,H);
     if(!this.calma)this.fl.pinta(x,W,H);
-    const orden={clave:0,nodo:1,vecino:1,rama:2,tema:3,centro:4},l=[...this.g.values()].sort((a,b)=>orden[a.k]-orden[b.k]);
+    const orden={clave:0,nodo:1,vecino:1,rama:2,tema:3,area:3.5,centro:4},l=[...this.g.values()].sort((a,b)=>orden[a.k]-orden[b.k]);
     for(const g of l){[g.px,g.py]=this.pantalla(g);g.pr=g.r*k}
     for(const e of this.unidas){const a=this.g.get(e.a),b=this.g.get(e.b);const ver=v=>v&&(v===e.a||v===e.b);if(a&&b&&(ver(this.sobre?.id)||ver(this.elegida))){const o=mezcla(CREMA,NARANJA,Math.min(a.op,b.op));this.cuello(a.px,a.py,a.pr,o,b.px,b.py,b.pr,o,Math.max(1.3,(.7+Math.min(3,e.n||1)*.45)*k),1,a.f,Math.max(3,4.5*k))}}
     for(const g of l){const m=this.g.get(g.padre);if(!m)continue;if(m.k==='centro'||g.fino||g.k==='vecino'){const c=mezcla(CREMA,this.tono(g),g.fino||g.apagada?.22:.34);this.cuello(m.px,m.py,m.pr,c,g.px,g.py,g.pr,c,(g.fino?1.2:2)*k,1,0,(g.fino?1.6:3.5)*k)}else this.cuello(m.px,m.py,m.pr,this.tono(m),g.px,g.py,g.pr,this.tono(g),Math.max(.8,2.2*k),1,g.f)}

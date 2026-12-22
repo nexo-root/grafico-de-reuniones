@@ -1,11 +1,12 @@
-let NOM={},mapa={temas:[],nodos:[],enlaces:[],pos:{}},est={estado:'espera',conectados:[],listos:[],fin:[],presentes:[],pendientes:[],alertas:[],salud:{sin_senal:[]}},reus=[];
+let AREAS=[],area=null,NOM={},mapa={temas:[],nodos:[],enlaces:[],pos:{}},est={estado:'espera',conectados:[],listos:[],fin:[],presentes:[],pendientes:[],alertas:[],salud:{sin_senal:[]}},reus=[];
 const L=new Map();let orden=[];            // todas las frases, en orden
 let tema=null,sel=null,clave=null,uniendo=null,pestana='charla',alcance='todo',corte=null,jugando=null,desfase=0,ws,niveles={},toques={},informes={},primera=true,resp=null;
 const ahora=()=>Date.now()/1000+desfase,TIPOS={idea:'Idea',propuesta:'Propuesta',decision:'Decisión',tarea:'Tarea',duda:'Duda',desacuerdo:'Desacuerdo'};
 const GRUPOS=[['decision','Decisiones'],['tarea','Tareas'],['propuesta','Propuestas'],['desacuerdo','Desacuerdos'],['duda','Dudas'],['idea','Ideas']];
 const mandar=x=>ws?.readyState===1&&ws.send(JSON.stringify(x)),T=id=>mapa.temas.find(t=>t.id===id),N=id=>mapa.nodos.find(n=>n.id===id),grabando=()=>est.estado==='grabando'||est.estado==='pausa';
 const motor=new Motor($('#lienzo'),{
-  toco(g){if(!g){if(sel||clave){sel=clave=uniendo=null;ficha()}return}
+  toco(g){if(!g){if(sel||clave||area){sel=clave=uniendo=area=null;ficha()}return}
+    area=g.k==='area'?g.id.slice(2):null;if(area){sel=clave=null;ficha();return}
     if(g.k==='tema'||g.k==='vecino'){if(!g.raiz)entrar(g.id.slice(2))}
     else if(g.k==='rama'){const [,t,r]=g.id.split('¦');if(tema!==t)entrar(t);else{sel=clave=null;verRama(r)}}
     else if(g.k==='clave'){sel=null;clave=g.texto;ficha()}
@@ -17,7 +18,7 @@ motor.clavePos=id=>(tema?'v:'+tema+'¦':'')+id;
 function conectar(){
   ws=new WebSocket(`ws://${location.host}/pc`);
   ws.onmessage=e=>{const d=JSON.parse(e.data);
-    if(d.tipo==='inicio'){NOM=d.nombres;mapa=d.mapa;est=d.estado;reus=d.reuniones;desfase=est.ahora-Date.now()/1000;L.clear();d.lineas.forEach(l=>L.set(l.id,l));ordenar();if(primera&&grabando())alcance='hoy';pintar();armar(primera);primera=false;panel();opciones()}
+    if(d.tipo==='inicio'){NOM=d.nombres;AREAS=d.areas;mapa=d.mapa;est=d.estado;reus=d.reuniones;desfase=est.ahora-Date.now()/1000;L.clear();d.lineas.forEach(l=>L.set(l.id,l));ordenar();if(primera&&grabando())alcance='hoy';pintar();armar(primera);primera=false;panel();opciones()}
     else if(d.tipo==='mapa'){mapa=d.mapa;if(tema&&!T(tema))salir();armar();if(pestana==='tareas')panel();if(tema)informe();if(sel)ficha()}
     else if(d.tipo==='estado'){const a=est;est=d;desfase=d.ahora-Date.now()/1000;pintar();if(a.estado!==d.estado||a.id!==d.id||JSON.stringify(a.confirmas)!==JSON.stringify(d.confirmas)||!!a.resumen!==!!d.resumen){armar();if(pestana==='resumen')panel();if(d.estado==='revision'&&a.estado==='cerrando'){salir();ir('resumen')}}}
     else if(d.tipo==='empieza'){alcance='hoy';corte=null;reus.unshift({id:d.id,inicio:ahora(),titulo:null});salir();ir('charla');opciones();armar()}
@@ -50,10 +51,15 @@ function armar(saltar){
     if(tema)return n.tema===tema?'n:'+n.id:'t:'+n.tema;const r=n.rama&&`r¦${n.tema}¦${n.rama}`;return r&&l.some(x=>x.id===r)?r:'t:'+n.tema};
   const rama=(t,r,q,f=1)=>({...base,id:`r¦${t}¦${r}`,k:'rama',texto:r,radio:(24+eR*Math.sqrt(q.peso))*f,padre:'t:'+t,color:[74,65,56],calor:calor(q.ult),ult:q.ult,largo:26});
   if(!tema){
-    l.push({...base,id:'centro',k:'centro',radio:80,color:NARANJA,texto:'Mas y Cía.'});
-    for(const t of mapa.temas){const c=C[t.id];if(!c&&vivos.length)continue;   // lo que no se habló no ocupa lugar
-      l.push({...base,id:'t:'+t.id,k:'tema',texto:t.nombre,padre:'centro',radio:c?44+eT*Math.sqrt(c.peso):muchos?34:41,color:c?TINTA:[227,216,195],apagada:!c,ult:Math.max(c?.ult||0,toques[t.id]||0),largo:70});
-      if(c)for(const [r,q] of Object.entries(c.ramas).sort((a,b)=>b[1].peso-a[1].peso).slice(0,muchos?4:6).sort((a,b)=>a[0].localeCompare(b[0])))l.push(rama(t.id,r,q))}
+    l.push({...base,id:'centro',k:'centro',radio:76,color:NARANJA,texto:'Mas y Cía.'});
+    // los grandes rubros están siempre; cada proyecto aparece recién cuando se lo nombra
+    const de=t=>AREAS.some(a=>a.id===t.area)?t.area:'otros',eA=30/Math.sqrt(Math.max(1,...AREAS.map(a=>mapa.temas.reduce((s,t)=>s+(de(t)===a.id&&C[t.id]?.peso||0),0))));
+    for(const a of AREAS){const ts=mapa.temas.filter(t=>de(t)===a.id&&C[t.id]),peso=ts.reduce((s,t)=>s+C[t.id].peso,0);
+      if(a.id==='otros'&&!ts.length)continue;
+      l.push({...base,id:'a:'+a.id,k:'area',texto:a.nombre,padre:'centro',radio:peso?62+eA*Math.sqrt(peso):60,color:peso?TINTA:[227,216,195],apagada:!peso,ult:Math.max(0,...ts.map(t=>C[t.id].ult))});
+      for(const t of ts){const c=C[t.id];
+        l.push({...base,id:'t:'+t.id,k:'tema',texto:t.nombre,padre:'a:'+a.id,radio:38+eT*.55*Math.sqrt(c.peso),color:[74,65,56],ult:Math.max(c.ult,toques[t.id]||0)});
+        for(const [r,q] of Object.entries(c.ramas).sort((a,b)=>b[1].peso-a[1].peso).slice(0,muchos?3:5).sort((a,b)=>a[0].localeCompare(b[0])))l.push({...rama(t.id,r,q,.98),color:[214,196,164]})}}
   }else{
     const t=T(tema),c=C[tema]||{ramas:{},claves:{}};
     l.push({...base,id:'t:'+tema,k:'tema',raiz:true,texto:t.nombre,radio:96,color:TINTA,ult:c.ult||0});
@@ -74,10 +80,10 @@ function armar(saltar){
   motor.poner(l,Object.values(U),mapa.pos,saltar);rango();
 }
 setInterval(()=>{if(grabando()||jugando)for(const g of motor.g.values())if(g.ult)g.calor=calor(g.ult)},400);
-function entrar(id){tema=id;sel=clave=uniendo=null;motor.libre=false;armar();ficha();$('#general').hidden=true;$('#informe').hidden=false;$('#volver').hidden=false;$('#informe').innerHTML='';informe();mandar({accion:'informe',tema:id})}
+function entrar(id){tema=id;area=null;sel=clave=uniendo=null;motor.libre=false;armar();ficha();$('#general').hidden=true;$('#informe').hidden=false;$('#volver').hidden=false;$('#informe').innerHTML='';informe();mandar({accion:'informe',tema:id})}
 function salir(){if(!tema)return;tema=sel=clave=uniendo=null;motor.libre=false;armar();ficha();$('#general').hidden=false;$('#informe').hidden=true;$('#volver').hidden=true;opciones()}
 $('#volver').onclick=salir;
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#qr').hidden)$('#qr').hidden=true;else if(sel||clave){sel=clave=uniendo=null;ficha()}else salir()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#qr').hidden)$('#qr').hidden=true;else if(sel||clave||area){sel=clave=uniendo=area=null;ficha()}else salir()}});
 
 /* ---------- cabecera ---------- */
 function pintar(){
@@ -154,9 +160,11 @@ function ficha(){
     h=`<p class="gris">${TIPOS[n.tipo]}${n.dueno?' de '+esc(n.dueno):''}${n.fecha?', para el '+esc(n.fecha):''}</p><h2>${esc(n.titulo)}</h2><p style="margin-top:6px">${esc(n.detalle)}</p>${ls.map(l=>frase(l,{dia:true,sinTema:true})).join('')}
     ${listaHTML('Unida con',un.map(([o,m])=>`<button class="enl" data-n="${o.id}">${esc(o.titulo)}</button>${m?' <span class="gris">'+esc(m)+'</span>':''} <button class="enl gris" data-d="${o.id}">separar</button>`))}
     <div class="fila"><button class="bt v" data-h="unir">${uniendo===n.id?'Toque la otra idea':'Unir con otra'}</button>${n.tipo==='tarea'?`<button class="bt v" data-h="hecha">${n.hecha?'Reabrir':'Marcar hecha'}</button>`:''}<button class="bt v" data-h="borrar">Borrar</button></div>`}
+  else if(area){const a=AREAS.find(x=>x.id===area),ts=mapa.temas.filter(t=>(t.area||'otros')===area);
+    h=`<h2>${esc(a?.nombre)}</h2><p class="gris">Toque uno para ver lo que se habló.</p><div class="fila">${ts.map(t=>`<button class="bt v" data-e="${esc(t.id)}">${esc(t.nombre)}</button>`).join('')}</div>`}
   else if(clave){const ls=orden.filter(l=>visible(l)&&l.claves.includes(clave)),ot=[...new Set(ls.map(l=>l.tema))].filter(t=>t!==tema&&T(t));
     h=`<p class="gris">Palabra clave, ${ls.length===1?'dicha una vez':'dicha '+ls.length+' veces'}</p><h2>${esc(clave)}</h2>${ot.length?`<p style="margin-top:6px">También aparece en ${ot.map(t=>`<button class="enl" data-e="${esc(t)}">${esc(T(t).nombre)}</button>`).join(', ')}</p>`:''}${ls.filter(l=>!tema||l.tema===tema).slice(-30).reverse().map(l=>frase(l,{dia:true,sinTema:true})).join('')}`}
-  if(f.hidden||f.dataset.v!==(sel||clave)+''){f.hidden=true;void f.offsetWidth}f.dataset.v=(sel||clave)+'';f.innerHTML=h;f.hidden=!h;margenes()}
+  if(f.hidden||f.dataset.v!==(sel||clave||area)+''){f.hidden=true;void f.offsetWidth}f.dataset.v=(sel||clave||area)+'';f.innerHTML=h;f.hidden=!h;margenes()}
 $('#ficha').onclick=e=>{const {h,d}=e.target.dataset;if(d)return mandar({accion:'desunir',de:sel,a:+d});if(h==='unir'){uniendo=sel;ficha()}else if(h==='hecha')mandar({accion:'hecha',id:sel,v:!N(sel).hecha});else if(h==='borrar'&&confirm('¿Borrar esta idea del gráfico? La charla queda guardada.')){mandar({accion:'borrar',id:sel});sel=null;ficha()}};
 
 /* ---------- panel general ---------- */

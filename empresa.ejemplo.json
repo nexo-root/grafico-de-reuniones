@@ -20,19 +20,36 @@
    "nota": [],
    "datos": [
     "Ejemplo: cargue acá precios y datos reales."
-   ]
+   ],
+   "area": "comercio"
   },
   {
    "id": "plata",
    "nombre": "Plata y recursos",
    "nota": [],
-   "datos": []
+   "datos": [],
+   "area": "finanzas"
   },
   {
    "id": "otros",
    "nombre": "Otros",
    "nota": [],
-   "datos": []
+   "datos": [],
+   "area": "otros"
+  }
+ ],
+ "areas": [
+  {
+   "id": "comercio",
+   "nombre": "Comercio"
+  },
+  {
+   "id": "finanzas",
+   "nombre": "Finanzas"
+  },
+  {
+   "id": "otros",
+   "nombre": "Otros"
   }
  ]
 }

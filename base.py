@@ -25,6 +25,8 @@ class Base:
         for p in ("journal_mode=wal", "synchronous=normal", "busy_timeout=4000"):
             self.c.execute("pragma " + p)
         self.c.executescript(ESQUEMA)
+        if "area" not in [r[1] for r in self.c.execute("pragma table_info(temas)")]:
+            self.c.execute("alter table temas add column area text")
 
     def q(self, sql, *a):
         return [dict(r) for r in self.c.execute(sql, a)]
@@ -34,13 +36,13 @@ class Base:
 
     def sembrar(self, temas):
         for t in temas:
-            self.x("insert into temas(id,nombre,datos,notas,origen,creado) values(?,?,?,?,'empresa',0) "
-                   "on conflict(id) do update set datos=excluded.datos, notas=excluded.notas",
-                   t["id"], t["nombre"], json.dumps(t["datos"], ensure_ascii=False), json.dumps(t["nota"], ensure_ascii=False))
+            self.x("insert into temas(id,nombre,datos,notas,area,origen,creado) values(?,?,?,?,?,'empresa',0) "
+                   "on conflict(id) do update set datos=excluded.datos, notas=excluded.notas, area=excluded.area",
+                   t["id"], t["nombre"], json.dumps(t["datos"], ensure_ascii=False), json.dumps(t["nota"], ensure_ascii=False), t.get("area") or "otros")
 
     # ---- lecturas ----
     def temas(self):
-        ts = self.q("select id,nombre,datos,notas,origen,creado from temas order by creado, rowid")
+        ts = self.q("select id,nombre,datos,notas,origen,creado,area from temas order by creado, rowid")
         for t in ts:
             t["datos"], t["notas"] = json.loads(t["datos"]), json.loads(t["notas"])
         return ts
@@ -100,7 +102,7 @@ class Base:
                 ident = nombres.get(nombre.lower())
                 if not ident:
                     ident = f"x{int(ahora * 1000)}{i}"
-                    self.x("insert into temas(id,nombre,origen,creado) values(?,?,'charla',?)", ident, nombre, ahora)
+                    self.x("insert into temas(id,nombre,origen,creado,area) values(?,?,'charla',?,?)", ident, nombre, ahora, str(t.get("area") or "otros")[:20])
                     temas.add(ident)
                 ref[str(t.get("ref") or f"@{i}")] = ident
 

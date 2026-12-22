@@ -15,7 +15,7 @@ BASE = ("Sos el secretario de las reuniones de " + EMPRESA["contexto"] + " "
 
 VIVO = """
 Devolvé:
-{"temas_nuevos":[{"ref":"@0","nombre":"máx 3 palabras"}],
+{"temas_nuevos":[{"ref":"@0","nombre":"máx 3 palabras","area":"id de ÁREAS"}],
  "lineas":[{"id":1,"tema":"id-del-tema","rama":"Precio","relevante":true,"importancia":2,"claves":["precio","contado"],"responde_a":null}],
  "nodos":[{"id":"","tema":"id-del-tema","rama":"Precio","tipo":"idea|propuesta|decision|tarea|duda|desacuerdo","titulo":"máx 9 palabras","detalle":"una o dos frases con las cifras dichas","importancia":2,"dueno":null,"fecha":null,"lineas":[1]}],
  "enlaces":[{"de":"id o #0","a":"id","motivo":"corto"}],
@@ -138,7 +138,7 @@ async def vivo(base, nuevas, dichas, para):
             ramas[l["tema"]].add(l["rama"])
         if l["tema"] in activos:
             claves[l["tema"]].update(l["claves"])
-    return await pedir(contexto(temas, activos) + f"RAMAS: {J({k: sorted(v)[:14] for k, v in ramas.items()})}\n"
+    return await pedir(contexto(temas, activos) + f"ÁREAS: {J(EMPRESA.get('areas') or [])}\n" + f"RAMAS: {J({k: sorted(v)[:14] for k, v in ramas.items()})}\n"
                        f"CLAVES: {J({k: [c for c, _ in v.most_common(25)] for k, v in claves.items()})}\n"
                        f"MAPA ACTUAL: {J([corto(n) for n in mapa])}\nLÍNEAS ANTERIORES: {J(para(previas))}\n"
                        f"LÍNEAS NUEVAS: {J(para(nuevas))}\n" + VIVO.replace("HOY", hoy()), "low")
