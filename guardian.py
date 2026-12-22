@@ -60,7 +60,7 @@ def vigilar(p, url):
                 print("Enlace para celulares listo y probado desde internet.", flush=True)
         elif c is not None and sana():                # hay internet y el servidor anda: el problema es el túnel
             mal += 1
-            if mal >= 6:
+            if mal >= (6 if anduvo else 24):     # uno nuevo puede tardar varios minutos en publicarse
                 print("El enlace no responde desde internet, pido otro.", flush=True)
                 f.unlink(missing_ok=True)
                 return p.kill()
@@ -78,7 +78,7 @@ def tunel():
                 visto = x[0].decode()
                 threading.Thread(target=vigilar, args=(p, visto), daemon=True).start()
         (DATA / "url.txt").unlink(missing_ok=True)
-        espera = 2 if time.time() - ini > 300 else min(60, espera * 2)
+        espera = 2 if time.time() - ini > 900 else min(120, espera * 2)
         print(f"Se cortó el enlace de celulares, lo rehago en {espera} s.", flush=True)
         time.sleep(espera)
 

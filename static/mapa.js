@@ -96,7 +96,7 @@ let suave={};
 $('#accion').onclick=()=>{if(!grabando())mandar({accion:'empezar'});else if(confirm('¿Terminar la reunión para todos?'))mandar({accion:'terminar'})};
 $('#pausa').onclick=()=>mandar({accion:'pausa'});
 async function qr(){const d=await(await fetch('enlace')).json(),ok=d.url.startsWith('https');$('#qr-url').textContent=ok?d.url:'';$('#qr-img').hidden=!ok;if(ok)$('#qr-img').src='qr.png?'+Date.now();
-  $('#qr-nota').textContent=ok?'El código cambia cada vez que se abre el programa.':'Preparando el código. Tarda unos segundos.'}
+  $('#qr-nota').textContent=ok?'El código cambia cada vez que se abre el programa.':'Preparando el código. Suele tardar uno o dos minutos. Si pasan diez, Cloudflare está demorado: la app sigue probando sola.'}
 $('#ver-qr').onclick=()=>{$('#qr').hidden=false;qr()};$('#cerrar-qr').onclick=()=>$('#qr').hidden=true;
 $('#entera').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
 const calma=v=>{motor.calma=v;$('#calma').textContent=v?'Activar movimiento':'Calmar movimiento';try{localStorage.setItem('calma',v?1:'')}catch(e){}};$('#calma').onclick=()=>calma(!motor.calma);try{if(localStorage.getItem('calma'))calma(true)}catch(e){}
