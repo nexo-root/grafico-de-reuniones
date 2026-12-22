@@ -16,3 +16,8 @@ Archivos: `guardian.py` (cuida) · `server.py` (coordina) · `base.py` (SQLite) 
 | 9. Datos de la empresa | `empresa.json` y notas de Obsidian | Precios al día; estado de Paraguay, Brasil y China |
 
 Probar sin tocar datos reales: `MESA_DATOS`, `MESA_PUERTO`, `MESA_SIN_TUNEL`.
+
+## Acomodo del gráfico (liquido.js)
+- Regla: ninguna bola toca otra, ninguna unión toca una bola ajena ni otra unión. La controla `libre_()`; todo movimiento de `juntar()` se acepta solo si sigue cumpliendo.
+- `repartir()` da un reparto inicial válido, `juntar()` lo compacta, `hueco()` ubica una rama nueva sin mover el resto, `anchar()` engorda cada unión hasta donde entra.
+- Si se cambian tamaños o márgenes, volver a medir cruces con las bolas en movimiento.
